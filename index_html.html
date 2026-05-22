@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#3b6d11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="5MBC">
+<link rel="manifest" href="manifest.json">
+<title>5MBC Field App</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;font-size:15px;background:#f5f5f3;color:#1a1a1a;min-height:100vh}
+.screen{display:none;flex-direction:column;min-height:100vh}
+.screen.active{display:flex}
+.topbar{background:#fff;border-bottom:0.5px solid #ddd;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10}
+.topbar h1{font-size:16px;font-weight:500;flex:1}
+.back{background:none;border:none;font-size:22px;cursor:pointer;color:#555;padding:0 4px}
+.body{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.card{background:#fff;border-radius:12px;border:0.5px solid #ddd;padding:16px}
+.card h2{font-size:12px;font-weight:500;color:#777;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.05em}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field:last-child{margin-bottom:0}
+label{font-size:13px;color:#555;font-weight:500}
+input[type=text],input[type=number],input[type=date],input[type=time],select{width:100%;border:0.5px solid #ccc;border-radius:8px;padding:9px 11px;font-size:15px;background:#fff;color:#1a1a1a;-webkit-appearance:none;appearance:none}
+input:focus,select:focus{outline:2px solid #3b6d11;outline-offset:1px;border-color:#3b6d11}
+.seg-group{display:flex;gap:5px;flex-wrap:wrap}
+.seg-btn{border:0.5px solid #ccc;border-radius:8px;padding:7px 10px;background:#fff;font-size:13px;cursor:pointer;color:#333;flex:1;text-align:center;line-height:1.3}
+.seg-btn.active{background:#3b6d11;border-color:#3b6d11;color:#fff;font-weight:500}
+.btn{width:100%;padding:13px;border-radius:10px;border:0.5px solid #ccc;background:#fff;font-size:15px;font-weight:500;cursor:pointer;color:#1a1a1a;text-align:center}
+.btn.primary{background:#3b6d11;border-color:#3b6d11;color:#fff}
+.btn.danger{border-color:#e24b4a;color:#e24b4a}
+.btn.small{padding:8px 14px;font-size:13px;width:auto}
+.station-card{background:#fff;border-radius:12px;border:0.5px solid #ddd;padding:14px 16px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.snum{width:38px;height:38px;border-radius:8px;background:#eaf3de;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:14px;color:#3b6d11;flex-shrink:0}
+.info{flex:1;min-width:0}
+.info .name{font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info .sub{font-size:12px;color:#888;margin-top:2px}
+.arrow{color:#bbb;font-size:20px;flex-shrink:0}
+.species-row{background:#f9f9f7;border-radius:10px;border:0.5px solid #eee;padding:10px 12px;margin-bottom:8px}
+.sp-name{font-size:13px;font-weight:500;margin-bottom:8px;color:#222;padding-right:24px}
+.sp-name em{font-weight:400;color:#888}
+.sp-counts{display:flex;gap:10px}
+.sp-count{flex:1;display:flex;flex-direction:column;gap:4px}
+.sp-count label{font-size:12px;color:#666}
+.sp-count input{padding:7px 8px;font-size:15px;text-align:center;border-radius:8px;border:0.5px solid #ccc}
+.remove-sp{float:right;background:none;border:none;color:#e24b4a;font-size:20px;cursor:pointer;line-height:1;margin-top:-2px}
+.search-wrap{position:relative}
+.dropdown{position:absolute;top:100%;left:0;right:0;background:#fff;border:0.5px solid #ccc;border-radius:8px;max-height:220px;overflow-y:auto;z-index:200;box-shadow:0 4px 16px rgba(0,0,0,0.1)}
+.dropdown-item{padding:10px 12px;font-size:14px;cursor:pointer;border-bottom:0.5px solid #f0f0f0;color:#1a1a1a}
+.dropdown-item:last-child{border-bottom:none}
+.dropdown-item:active,.dropdown-item:hover{background:#eaf3de}
+.dropdown-item .sci{display:block;font-size:11px;color:#888;font-style:italic;margin-top:2px}
+.empty{text-align:center;padding:32px 16px;color:#999;font-size:14px;line-height:1.6}
+.env-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gps-row{display:flex;gap:8px;align-items:flex-end}
+.gps-row .field{flex:1;margin-bottom:0}
+.gps-btn{padding:9px 11px;border-radius:8px;border:0.5px solid #3b6d11;background:#eaf3de;color:#3b6d11;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0;align-self:flex-end}
+.gps-status{font-size:12px;color:#888;margin-top:4px}
+.smrow{font-size:13px;margin-bottom:5px;color:#666}
+.smrow strong{color:#1a1a1a}
+.divider{height:0.5px;background:#eee;margin:12px 0}
+</style>
+</head>
+<body>
+
+<div class="screen active" id="screen-home">
+  <div class="topbar"><h1>5MBC Field App</h1><button class="btn small primary" onclick="newSession()">+ New session</button></div>
+  <div class="body"><div id="sessions-list"></div></div>
+</div>
+
+<div class="screen" id="screen-session">
+  <div class="topbar"><button class="back" onclick="showScreen('home')">&#8592;</button><h1>Session details</h1></div>
+  <div class="body">
+    <div class="card">
+      <h2>Survey info</h2>
+      <div class="field"><label>Observer</label><input type="text" id="s-observer" placeholder="Name"></div>
+      <div class="field"><label>Date</label><input type="date" id="s-date"></div>
+      <div class="field"><label>General location</label><input type="text" id="s-location" placeholder="e.g. Waitakere Ranges"></div>
+    </div>
+    <button class="btn primary" onclick="saveSessionHeader()">Continue to stations &#8594;</button>
+  </div>
+</div>
+
+<div class="screen" id="screen-stations">
+  <div class="topbar"><button class="back" onclick="showScreen('session')">&#8592;</button><h1 id="stations-title">Stations</h1><button class="btn small primary" onclick="newStation()">+ Add</button></div>
+  <div class="body">
+    <div id="stations-list"></div>
+    <button class="btn" onclick="reviewSession()">Review &amp; export &#8594;</button>
+  </div>
+</div>
+
+<div class="screen" id="screen-station-form">
+  <div class="topbar"><button class="back" onclick="showScreen('stations')">&#8592;</button><h1 id="sf-title">Station</h1></div>
+  <div class="body">
+    <div class="card">
+      <h2>Location</h2>
+      <div class="env-grid">
+        <div class="field"><label>Line number</label><input type="text" id="sf-line" placeholder="e.g. L1"></div>
+        <div class="field"><label>Station number</label><input type="text" id="sf-stn" placeholder="e.g. 1"></div>
+      </div>
+      <div class="field">
+        <label>NZTM coordinates</label>
+        <div class="gps-row">
+          <div class="field"><label style="font-size:11px">Easting (7-digit)</label><input type="number" id="sf-east" placeholder="e.g. 1754321"></div>
+          <div class="field"><label style="font-size:11px">Northing (7-digit)</label><input type="number" id="sf-north" placeholder="e.g. 5920000"></div>
+          <button class="gps-btn" onclick="captureGPS()">&#9678; GPS</button>
+        </div>
+        <div class="gps-status" id="gps-status"></div>
+      </div>
+      <div class="field"><label>Start time (24-hour)</label><input type="time" id="sf-time"></div>
+    </div>
+
+    <div class="card">
+      <h2>Conditions</h2>
+      <div class="field">
+        <label>Temperature</label>
+        <div class="seg-group" id="seg-temp">
+          <button class="seg-btn" data-val="1" onclick="setSeg('temp',1)">1<br><span style="font-size:10px">&lt;0°C</span></button>
+          <button class="seg-btn" data-val="2" onclick="setSeg('temp',2)">2<br><span style="font-size:10px">0–5°C</span></button>
+          <button class="seg-btn" data-val="3" onclick="setSeg('temp',3)">3<br><span style="font-size:10px">6–10°C</span></button>
+          <button class="seg-btn" data-val="4" onclick="setSeg('temp',4)">4<br><span style="font-size:10px">11–15°C</span></button>
+          <button class="seg-btn" data-val="5" onclick="setSeg('temp',5)">5<br><span style="font-size:10px">16–22°C</span></button>
+          <button class="seg-btn" data-val="6" onclick="setSeg('temp',6)">6<br><span style="font-size:10px">&gt;22°C</span></button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Wind (modified Beaufort)</label>
+        <div class="seg-group" id="seg-wind">
+          <button class="seg-btn" data-val="0" onclick="setSeg('wind',0)">0<br><span style="font-size:10px">Still</span></button>
+          <button class="seg-btn" data-val="1" onclick="setSeg('wind',1)">1<br><span style="font-size:10px">Rustle</span></button>
+          <button class="seg-btn" data-val="2" onclick="setSeg('wind',2)">2<br><span style="font-size:10px">Motion</span></button>
+          <button class="seg-btn" data-val="3" onclick="setSeg('wind',3)">3<br><span style="font-size:10px">Sway</span></button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Other noise</label>
+        <div class="seg-group" id="seg-noise">
+          <button class="seg-btn" data-val="0" onclick="setSeg('noise',0)">0<br><span style="font-size:10px">Not imp.</span></button>
+          <button class="seg-btn" data-val="1" onclick="setSeg('noise',1)">1<br><span style="font-size:10px">Moderate</span></button>
+          <button class="seg-btn" data-val="2" onclick="setSeg('noise',2)">2<br><span style="font-size:10px">Loud</span></button>
+        </div>
+      </div>
+      <div class="env-grid">
+        <div class="field"><label>Sun (minutes, 0–5)</label><input type="number" id="sf-sun" min="0" max="5" placeholder="0–5"></div>
+        <div class="field"><label>Precipitation type</label>
+          <select id="sf-precip-type">
+            <option value="N">N — None</option>
+            <option value="M">M — Mist</option>
+            <option value="R">R — Rain</option>
+            <option value="H">H — Hail</option>
+            <option value="S">S — Snow</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Precipitation value (0–5)</label>
+        <div class="seg-group" id="seg-precip">
+          <button class="seg-btn" data-val="0" onclick="setSeg('precip',0)">0</button>
+          <button class="seg-btn" data-val="1" onclick="setSeg('precip',1)">1</button>
+          <button class="seg-btn" data-val="2" onclick="setSeg('precip',2)">2</button>
+          <button class="seg-btn" data-val="3" onclick="setSeg('precip',3)">3</button>
+          <button class="seg-btn" data-val="4" onclick="setSeg('precip',4)">4</button>
+          <button class="seg-btn" data-val="5" onclick="setSeg('precip',5)">5</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Species records</h2>
+      <div id="species-list"></div>
+      <div class="search-wrap" style="margin-top:8px">
+        <input type="text" id="sp-search" placeholder="Search species by name or scientific name..." oninput="searchSp()" autocomplete="off" autocorrect="off" spellcheck="false">
+        <div class="dropdown" id="sp-dd" style="display:none"></div>
+      </div>
+    </div>
+
+    <button class="btn primary" onclick="saveStation()">Save station</button>
+    <button class="btn danger" id="del-stn-btn" onclick="delStation()" style="display:none">Delete station</button>
+  </div>
+</div>
+
+<div class="screen" id="screen-review">
+  <div class="topbar"><button class="back" onclick="showScreen('stations')">&#8592;</button><h1>Review &amp; export</h1></div>
+  <div class="body">
+    <div class="card" id="review-content"></div>
+    <button class="btn primary" onclick="exportCSV()">&#8659; Export CSV</button>
+    <button class="btn danger" onclick="delSession()">Delete session</button>
+  </div>
+</div>
+
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(e){console.log('SW error:',e);});
+  });
+}
+
+var SP = [
+["Adelie Penguin","Pygoscelis adeliae"],
+["American Black-Tailed (Hudsonian) Godwit","Limosa haemastica"],
+["American Golden Plover","Pluvialis dominicus"],
+["American Whimbrel","Numenius hudsonicus"],
+["Antarctic Fulmar","Fulmarus glacialoides"],
+["Antarctic Petrel","Thalassoica antarctica"],
+["Antarctic Prion, Tōtōrore","Pachyptila desolata"],
+["Antarctic Skua","Stercorarius maccormicki"],
+["Antarctic Tern","Sterna vittata bethunei"],
+["Antipodean Albatross, Toroa","Diomedea antipodensis antipodensis"],
+["Antipodes Island Parakeet, Kākariki","Cyanoramphus unicolor"],
+["Antipodes Island Red-Crowned Parakeet, Kākāriki","Cyanoramphus hochstetteri"],
+["Antipodes Island Snipe","Coenocorypha aucklandica meinertzhagenae"],
+["Antipodes Pipit","Anthus novaeseelandiae steindachneri"],
+["Arctic Skua","Stercorarius parasiticus"],
+["Arctic Tern","Sterna paradisaea"],
+["Asiatic Black-Tailed Godwit","Limosa limosa"],
+["Asiatic Dowitcher","Limnodromus semipalmatus"],
+["Asiatic Whimbrel","Numenius phaeopus variegatus"],
+["Atlantic Yellow-Nosed Albatross, Toroa","Thalassarche chlororhynchos"],
+["Auckland Island Banded Dotterel","Charadrius bicinctus exilis"],
+["Auckland Island Pipit","Anthus novaeseelandiae aucklandicus"],
+["Auckland Island Rail","Lewinia muelleri"],
+["Auckland Island Shag","Leucocarbo colensoi"],
+["Auckland Island Snipe","Coenocorypha aucklandica aucklandica"],
+["Auckland Island Teal","Anas aucklandica"],
+["Auckland Island Tomtit","Petroica macrocephala marrineri"],
+["Australasian Bittern, Matuku Hūrepo","Botaurus poiciloptilus"],
+["Australasian Crested Grebe, Pūteketeke","Podiceps cristatus australis"],
+["Australasian Gannet, Tākapu","Morus serrator"],
+["Australasian Harrier, Kāhu","Circus approximans"],
+["Australasian Little Grebe","Tachybaptus novaehollandiae novaehollandiae"],
+["Australasian Shoveler, Kuruwhengu","Spatula rhynchotis"],
+["Australian Barn Owl","Tyto alba delicatula"],
+["Australian Coot","Fulica atra australis"],
+["Australian Crake","Porzana fluminea"],
+["Australian Darter","Anhinga melanogaster"],
+["Australian Gull-billed Tern","Gelochelidon nilotica macrotarsa"],
+["Australian Little Penguin","Eudyptula minor novaehollandiae"],
+["Australian Magpie","Gymnorhina tibicen"],
+["Australian Pelican","Pelecanus conspicillatus"],
+["Australian Reed-Warbler","Acrocephalus australis"],
+["Australian Silver Gull","Chroicocephalus novaehollandiae"],
+["Australian Tree Martin","Petrochelidon nigricans"],
+["Australian White Ibis","Threskiornis molucca"],
+["Australian White-Eyed Duck, Karakahia","Aythya australis"],
+["Australian White-Faced Storm Petrel","Pelagodroma marina dulciae"],
+["Australian Wood Duck","Chenonetta jubata"],
+["Baird's Sandpiper","Calidris bairdii"],
+["Banded Dotterel, Pohowera","Charadrius bicinctus bicinctus"],
+["Banded Rail, Moho Pererū","Gallirallus philippensis assimilis"],
+["Barbary Dove","Streptopelia risoria"],
+["Bar-Tailed Godwit, Kuaka","Limosa lapponica"],
+["Bellbird, Korimako","Anthornis melanura melanura"],
+["Black Kite","Milvus migrans"],
+["Black Noddy","Anous minutus minutus"],
+["Black Petrel, Tākoketai","Procellaria parkinsoni"],
+["Black Robin, Kakaruia","Petroica traversi"],
+["Black Shag, Kawau Tuawhenua","Phalacrocorax carbo novaehollandiae"],
+["Black Stilt, Kakī","Himantopus novaezelandiae"],
+["Black Swan, Wāna","Cygnus atratus"],
+["Black-Bellied Storm Petrel","Fregetta tropica"],
+["Black-Billed Gull, Tarāpuka","Chroicocephalus bulleri"],
+["Blackbird","Turdus merula"],
+["Black-Browed Albatross, Toroa","Thalassarche melanophris"],
+["Black-Faced Cuckoo-Shrike","Coracina novaehollandiae"],
+["Black-Footed Albatross","Phoebastria nigripes"],
+["Black-Fronted Dotterel","Elseyornis melanops"],
+["Black-Fronted Tern, Tarapirohe","Chlidonias albostriatus"],
+["Black-Winged Petrel, Karetai Kapa Mangu","Pterodroma nigripennis"],
+["Blue Petrel","Halobaena caerulea"],
+["Bounty Island Shag","Leucocarbo ranfurlyi"],
+["Bridled Tern","Onychoprion anaethetus"],
+["Bristle-Thighed Curlew","Numenius tahitiensis"],
+["Broad-Billed Prion, Pararā","Pachyptila vittata"],
+["Broad-Billed Sandpiper","Calidris falcinellus"],
+["Brown Booby","Sula leucogaster"],
+["Brown Creeper, Pīpipi","Mohoua novaeseelandiae"],
+["Brown Noddy","Anous stolidus pileatus"],
+["Brown Quail","Synoicus ypsilophorus"],
+["Buff Weka","Gallirallus australis hectori"],
+["Buff-Breasted Sandpiper","Calidris subruficollis"],
+["Buller's Shearwater, Rako","Ardenna bulleri"],
+["Bulwer's Petrel","Bulweria bulwerii"],
+["California Quail, Koera","Callipepla californica"],
+["Campbell Black-Browed Albatross, Toroa","Thalassarche impavida"],
+["Campbell Island Shag","Leucocarbo campbelli"],
+["Campbell Island Snipe","Coenocorypha aucklandica perserverance"],
+["Campbell Island Teal","Anas nesiotis"],
+["Canada Goose, Kuihi","Branta canadensis"],
+["Cape Barren Goose","Cereopsis novaehollandiae"],
+["Cape Gannet","Morus capensis"],
+["Cape Petrel","Daption capense capense"],
+["Caspian Tern, Taranui","Hydroprogne caspia"],
+["Cattle Egret","Bubulcus ibis coromandus"],
+["Chaffinch","Fringilla coelebs"],
+["Channel-Billed Cuckoo","Scythrops novaehollandiae"],
+["Chatham Fulmar Prion","Pachyptila crassirostris pyramidalis"],
+["Chatham Island Albatross, Toroa","Thalassarche eremita"],
+["Chatham Island Fantail","Rhipidura fuliginosa penita"],
+["Chatham Island Oystercatcher, Tōrea Tai","Haematopus chathamensis"],
+["Chatham Island Pigeon, Parea","Hemiphaga chathamensis"],
+["Chatham Island Red-Crowned Parakeet, Kākāriki","Cyanoramphus novaezelandiae chathamensis"],
+["Chatham Island Shag","Leucocarbo onslowi"],
+["Chatham Island Snipe","Coenocorypha pusilla"],
+["Chatham Island Tāiko, Taiko","Pterodroma magentae"],
+["Chatham Island Tomtit","Petroica macrocephala chathamensis"],
+["Chatham Island Tui, Tūī","Prosthemadera novaeseelandiae chathamensis"],
+["Chatham Island Warbler","Gerygone albofrontata"],
+["Chatham Island Yellow-Crowned Parakeet, Forbes' Parakeet, Kākāriki","Cyanoramphus forbesi"],
+["Chatham Petrel, Ranguru","Pterodroma axillaris"],
+["Chathams Pipit","Anthus novaeseelandiae chathamensis"],
+["Chestnut Teal","Anas castanea"],
+["Chukar Partridge","Alectoris chukar"],
+["Cirl Bunting","Emberiza cirlus"],
+["Codfish Island Fernbird, Mātātā","Poodytes punctatus wilsoni"],
+["Collared Petrel","Pterodroma brevipes"],
+["Common Moorhen","Gallinula chloropus"],
+["Common Sandpiper","Actitis hypoleucos"],
+["Common Starling","Sturnus vulgaris"],
+["Cook's Petrel, Tītī","Pterodroma cookii"],
+["Corncrake","Crex crex"],
+["Cory's Shearwater","Calonectris borealis"],
+["Crested Tern","Thalasseus bergii cristatus"],
+["Curlew Sandpiper","Calidris ferruginea"],
+["Dunlin","Calidris alpina"],
+["Dunnock","Prunella modularis"],
+["Dusky Moorhen","Gallinula tenebrosa"],
+["Eastern Broad-Billed Sandpiper","Calidris falcinellus sibirica"],
+["Eastern Common Tern","Sterna hirundo longipennis"],
+["Eastern Little Tern","Sternula albifrons sinensis"],
+["Eastern Rockhopper Penguin, Tawaki Piki Toka","Eudyptes filholi"],
+["Eastern Rosella","Platycercus eximius"],
+["Emperor Penguin","Aptenodytes forsteri"],
+["Erect-Crested Penguin, Tawaki Nana Hī","Eudyptes sclateri"],
+["Eurasian Skylark","Alauda arvensis"],
+["Fairy Martin","Petrochelidon ariel"],
+["Fairy Prion, Tītī Wainui","Pachyptila turtur"],
+["Fan-Tailed Cuckoo","Cacomantis flabelliformis"],
+["Far-Eastern Curlew","Numenius madagascariensis"],
+["Fiordland Crested Penguin, Tawaki","Eudyptes pachyrhynchus"],
+["Flesh-Footed Shearwater, Tuanui","Ardenna carneipes"],
+["Fluttering Shearwater, Pakahā","Puffinus gavia"],
+["Fork-Tailed Swift","Apus pacificus"],
+["Foveaux Shag, Māpua","Leucocarbo stewarti"],
+["Franklin's Gull","Leucophaeus pipixcan"],
+["Fulmar Prion","Pachyptila crassirostris crassirostris"],
+["Galah","Eolophus roseicapilla"],
+["Gentoo Penguin","Pygoscelis papua"],
+["Gibson's Albatross, Toroa","Diomedea antipodensis gibsoni"],
+["Glossy Ibis","Plegadis falcinellus"],
+["Goldfinch","Carduelis carduelis"],
+["Gould's Petrel","Pterodroma leucoptera"],
+["Great Knot","Calidris tenuirostris"],
+["Great Shearwater","Ardenna gravis"],
+["Great Spotted Kiwi, Roroa","Apteryx maxima"],
+["Greater Frigate Bird","Fregata minor"],
+["Greater Sand Dotterel","Charadrius leschenaultii"],
+["Greenfinch","Chloris chloris"],
+["Greenshank","Tringa nebularia"],
+["Grey Duck, Pārera","Anas superciliosa"],
+["Grey Noddy, Grey Ternlet","Anous albivittus"],
+["Grey Petrel, Kuia","Procellaria cinerea"],
+["Grey Phalarope","Phalaropus fulicarius"],
+["Grey Plover","Pluvialis squatarola"],
+["Grey Teal, Tētē Moroiti","Anas gracilis"],
+["Grey Warbler, Riroriro","Gerygone igata"],
+["Grey-Backed Storm Petrel, Reoreo","Garrodia nereis"],
+["Grey-Backed Tern","Onychoprion lunatus"],
+["Grey-Faced Petrel, Ōi, Tītī","Pterodroma gouldi"],
+["Grey-Headed Albatross, Toroa","Thalassarche chrysostoma"],
+["Greylag Goose","Anser anser"],
+["Gull-Billed Tern","Gelochelidon nilotica"],
+["Helmeted Guineafowl","Numida meleagris"],
+["Herald Petrel","Pterodroma heraldica"],
+["Hihi, Stitchbird","Notiomystis cincta"],
+["Hoary-Headed Grebe","Poliocephalus poliocephalus"],
+["House Sparrow","Passer domesticus"],
+["Hutton's Shearwater, Kaikōura Tītī","Puffinus huttoni"],
+["Indian Myna","Acridotheres tristis"],
+["Indian Ocean Yellow-Nosed Albatross","Thalassarche carteri"],
+["Indian Peafowl","Pavo cristatus"],
+["Intermediate Egret","Ardea intermedia"],
+["Japanese Snipe","Gallinago hardwickii"],
+["Juan Fernandez Petrel","Pterodroma externa"],
+["Kakapo, Kākāpō","Strigops habroptila"],
+["Kea","Nestor notabilis"],
+["Kererū, NZ Pigeon, Kūkupa, Kūkū","Hemiphaga novaeseelandiae"],
+["Kerguelen Petrel","Lugensa brevirostris"],
+["Kermadec Little Shearwater","Puffinus assimilis kermadecensis"],
+["Kermadec Parakeet, Kākāriki","Cyanoramphus novaezelandiae cyanurus"],
+["Kermadec Petrel, Pia Koia","Pterodroma neglecta"],
+["Kermadec Storm Petrel","Pelagodroma albiclunis"],
+["King Penguin","Aptenodytes patagonicus"],
+["Laughing Gull","Leucophaeus atricilla"],
+["Laughing Kookaburra","Dacelo novaeguineae"],
+["Laysan Albatross","Phoebastria immutabilis"],
+["Leach's Storm Petrel","Hydrobates leucorhous"],
+["Least Sandpiper","Calidris minutilla"],
+["Lesser Frigate Bird","Fregata ariel"],
+["Lesser Fulmar Prion","Pachyptila crassirostris flemingi"],
+["Lesser Sand Plover","Charadrius mongolus"],
+["Lesser Yellowlegs","Tringa flavipes"],
+["Light-Mantled Sooty Albatross, Toroa Pango","Phoebetria palpebrata"],
+["Little Black Shag, Kawau Tūī","Phalacrocorax sulcirostris"],
+["Little Egret","Egretta garzetta"],
+["Little Owl","Athene noctua"],
+["Little Penguin, Kororā","Eudyptula minor"],
+["Little Pied Shag","Microcarbo melanoleucos melanoleucos"],
+["Little Shag, Kawau Paka","Microcarbo melanoleucos brevirostris"],
+["Little Spotted Kiwi, Kiwi Pukupuku","Apteryx owenii"],
+["Little Stint","Calidris minuta"],
+["Little Whimbrel","Numenius minutus"],
+["Long-Tailed Cuckoo, Koekoeā","Eudynamys taitensis"],
+["Long-Tailed Skua","Stercorarius longicaudus"],
+["Long-Toed Stint","Calidris subminuta"],
+["Macaroni Penguin","Eudyptes chrysolophus"],
+["Macquarie Island Shag","Leucocarbo purpurascens"],
+["Magpie-Lark","Grallina cyanoleuca"],
+["Mallard Duck, Rakiraki","Anas platyrhynchos"],
+["Manx Shearwater","Puffinus puffinus"],
+["Marsh Crake, Koitareke","Zapornia pusilla affinis"],
+["Marsh Sandpiper","Tringa stagnatilis"],
+["Masked Booby","Sula dactylatra tasmani"],
+["Morepork, Ruru","Ninox novaeseelandiae novaeseelandiae"],
+["Mottled Petrel, Kōrure","Pterodroma inexpectata"],
+["Mute Swan","Cygnus olor"],
+["Nankeen Night Heron","Nycticorax caledonicus australasiae"],
+["NZ Dabchick, Weweia","Poliocephalus rufopectus"],
+["NZ Fairy Tern, Tara Iti","Sternula nereis davisae"],
+["NZ Falcon (Bush Falcon), Kārearea","Falco novaeseelandiae"],
+["NZ King Shag, Te Kawau-A-Toru","Leucocarbo carunculatus"],
+["NZ Kingfisher, Kōtare","Todiramphus sanctus vagans"],
+["NZ Pipit, Pīhoihoi","Anthus novaeseelandiae novaeseelandiae"],
+["NZ Red-Crowned Parakeet, Kākāriki","Cyanoramphus novaezelandiae novaezelandiae"],
+["NZ Scaup, Pāpango","Aythya novaeseelandiae"],
+["NZ Storm Petrel, Takarikahe Raro","Fregetta maoriana"],
+["NZ White-Capped Albatross","Thalassarche cauta steadi"],
+["NZ White-Faced Storm Petrel, Takahikare Moana","Pelagodroma marina maoriana"],
+["NZ Little Penguin, Kororā","Eudyptula minor minor"],
+["Newell's Shearwater","Puffinus auricularis newelli"],
+["North Island Brown Kiwi, Kiwi-nui","Apteryx mantelli"],
+["North Island Fantail, Pīwakawaka","Rhipidura fuliginosa placabilis"],
+["North Island Fernbird, Mātātā","Poodytes punctatus vealeae"],
+["North Island Kaka, Kākā","Nestor meridionalis septentrionalis"],
+["North Island Kokako, Kōkako","Callaeas wilsoni"],
+["North Island Little Shearwater","Puffinus assimilis haurakiensis"],
+["North Island Rifleman, Titipounamu","Acanthisitta chloris granti"],
+["North Island Robin, Toutouwai","Petroica longipes"],
+["North Island Saddleback, Tīeke","Philesturnus rufusater"],
+["North Island Tomtit, Pied Tit","Petroica macrocephala toitoi"],
+["North Island Weka","Gallirallus australis greyi"],
+["Northern Buller's Albatross","Thalassarche bulleri platei"],
+["Northern Cook's Petrel","Pterodroma cookii cookii"],
+["Northern Diving Petrel","Pelecanoides urinatrix urinatrix"],
+["Northern Fulmar","Fulmarus glacialis"],
+["Northern Giant Petrel, Pāngurunguru","Macronectes halli"],
+["Northern NZ Dotterel, Tūturiwhatu","Charadrius obscurus aquilonius"],
+["Northern Pintail","Anas acuta"],
+["Northern Rockhopper Penguin","Eudyptes moseleyi"],
+["Northern Royal Albatross, Toroa","Diomedea sanfordi"],
+["Northern Shoveler","Spatula clypeata"],
+["Orange-Fronted Parakeet (OFP), Kākāriki Karaka","Cyanoramphus malherbi"],
+["Oriental Dotterel","Charadrius veredus"],
+["Oriental Grey Heron","Ardea cinerea jouyi"],
+["Oriental Pratincole","Glareola maldivarum"],
+["Otago Shag","Leucocarbo chalconotus"],
+["Pacific Golden Plover, Kuriri","Pluvialis fulva"],
+["Pacific Heron, White-Necked Heron","Ardea pacifica"],
+["Pacific White Tern","Gygis alba candida"],
+["Painted Snipe","Rostratula australis"],
+["Pallid Cuckoo","Cacomantis pallidus"],
+["Paradise Shelduck, Pūtangitangi","Tadorna variegata"],
+["Pāteke, Brown Teal (North Island)","Anas chlorotis"],
+["Pectoral Sandpiper","Calidris melanotos"],
+["Pheasant, Peihana","Phasianus colchicus"],
+["Phoenix Petrel","Pterodroma alba"],
+["Pied Shag, Kāruhiruhi","Phalacrocorax varius varius"],
+["Pied Stilt, Poaka","Himantopus himantopus leucocephalus"],
+["Pink-Footed Shearwater","Ardenna creatopus"],
+["Pitt Island Shag","Phalacrocorax featherstoni"],
+["Pomarine Skua","Stercorarius pomarinus"],
+["Poor Knights Bellbird","Anthornis melanura oneho"],
+["Pūkeko","Porphyrio melanotus melanotus"],
+["Pycroft's Petrel","Pterodroma pycrofti"],
+["Red Knot, Huahou","Calidris canutus"],
+["Red Wattlebird","Anthochaera carunculata"],
+["Red-Billed Gull, Tarāpunga","Chroicocephalus novaehollandiae scopulinus"],
+["Red-Capped Dotterel","Charadrius ruficapillus"],
+["Red-Footed Booby","Sula sula"],
+["Red-Kneed Dotterel","Erythrogonys cinctus"],
+["Red-Necked Phalarope","Phalaropus lobatus"],
+["Red-Necked Stint","Calidris ruficollis"],
+["Redpoll","Acanthis flammea"],
+["Red-Tailed Tropic Bird, Amokura","Phaethon rubricauda"],
+["Reef Heron, Matuku Moana","Egretta sacra sacra"],
+["Rock Pigeon","Columba livia"],
+["Rock Wren, Tuke","Xenicus gilviventris"],
+["Rook","Corvus frugilegus"],
+["Rose-Crowned Fruit-dove","Ptilinopus regina"],
+["Rowi, Okarito Brown Kiwi","Apteryx rowi"],
+["Royal Penguin","Eudyptes chrysolophus schlegeli"],
+["Royal Spoonbill, Kōtuku Ngutupapa","Platalea regia"],
+["Ruddy Turnstone","Arenaria interpres"],
+["Ruff","Calidris pugnax"],
+["Salvin's Prion","Pachyptila salvini"],
+["Salvin's Albatross, Toroa","Thalassarche salvini"],
+["Sanderling","Calidris alba"],
+["Semi-Palmated Plover","Charadrius semipalmatus"],
+["Semipalmated Sandpiper","Calidris pusilla"],
+["Sharp-Tailed Sandpiper, Kohutapu","Calidris acuminata"],
+["Shining Cuckoo, Pīpīwharauroa","Chrysococcyx lucidus lucidus"],
+["Shore Plover, Tūturuatu","Thinornis novaeseelandiae"],
+["Short-Tailed Shearwater","Ardenna tenuirostris"],
+["Siberian Tattler","Tringa brevipes"],
+["Silvereye, Tauhou","Zosterops lateralis"],
+["Snares Cape Petrel","Daption capense australe"],
+["Snares Crested Penguin, Pokotiwha","Eudyptes robustus"],
+["Snares Fernbird","Poodytes punctatus caudatus"],
+["Snares Island Snipe, Tutukiwi","Coenocorypha huegeli"],
+["Snares Island Tomtit","Petroica macrocephala dannefaerdi"],
+["Soft-Plumaged Petrel","Pterodroma mollis"],
+["Song Thrush","Turdus philomelos"],
+["Sooty Albatross","Phoebetria fusca"],
+["Sooty Shearwater, Tītī","Ardenna grisea"],
+["Sooty Tern","Onychoprion fuscatus serratus"],
+["South Georgian Diving Petrel","Pelecanoides georgicus georgicus"],
+["South Island Fantail, Pīwakawaka","Rhipidura fuliginosa fuliginosa"],
+["South Island Fernbird, Mātātā","Poodytes punctatus punctatus"],
+["South Island Kaka, Kākā","Nestor meridionalis meridionalis"],
+["South Island Rifleman, Titipounamu","Acanthisitta chloris chloris"],
+["South Island Robin, Kakaruai","Petroica australis australis"],
+["South Island Saddleback, Tīeke","Philesturnus carunculatus"],
+["South Island Takahe, Takahē","Porphyrio hochstetteri"],
+["South Island Tomtit, Miromiro","Petroica macrocephala macrocephala"],
+["South Island Brown Kiwi, Tokoeka","Apteryx australis"],
+["South Island Pied Oystercatcher (SIPO), Tōrea","Haematopus finschi"],
+["Southern Black-Backed Gull, Karoro","Larus dominicanus"],
+["Southern Buller's Albatross","Thalassarche bulleri bulleri"],
+["Southern Giant Petrel, Pāngurunguru","Macronectes giganteus"],
+["Southern NZ Dotterel, Tūturiwhatu","Charadrius obscurus obscurus"],
+["Southern Royal Albatross, Toroa","Diomedea epomophora"],
+["Spine-Tailed Swift","Hirundapus caudacutus"],
+["Spotless Crake, Pūweto","Zapornia tabuensis tabuensis"],
+["Spotted Shag, Kawau Tikitiki","Phalacrocorax punctatus"],
+["Spur-Winged Plover","Vanellus miles novaehollandiae"],
+["Stejneger's Petrel","Pterodroma longirostris"],
+["Stewart Island Brown Kiwi, Rakiura Tokoeka","Apteryx australis australis"],
+["Stewart Island Fernbird, Mātātā","Poodytes punctatus stewartianus"],
+["Stewart Island Robin, Toutouwai","Petroica australis rakiura"],
+["Stewart Island Weka","Gallirallus australis scotti"],
+["Stilt Sandpiper","Calidris himantopus"],
+["Straw-Necked Ibis","Threskiornis spinicollis"],
+["Streaked Shearwater","Calonectris leucomelas"],
+["Subantarctic Diving Petrel","Pelecanoides urinatrix exsul"],
+["Subantarctic Little Shearwater","Puffinus elegans"],
+["Subantarctic Skua, Hākoakoa","Stercorarius antarcticus lonnbergi"],
+["Sulphur-Crested Cockatoo","Cacatua galerita"],
+["Tahiti Petrel","Pseudobulweria rostrata"],
+["Tasmanian Albatross","Thalassarche cauta cauta"],
+["Terek Sandpiper","Xenus cinereus"],
+["Thin-Billed Prion, Korotangi","Pachyptila belcheri"],
+["Three Kings Bellbird","Anthornis melanura obscura"],
+["Tui, Tūī","Prosthemadera novaeseelandiae novaeseelandiae"],
+["Turkey","Meleagris gallopavo"],
+["Upland Sandpiper","Bartramia longicauda"],
+["Variable Oystercatcher (VOC), Tōrea","Haematopus unicolor"],
+["Wandering Albatross, Toroa","Diomedea exulans"],
+["Wandering Tattler","Tringa incana"],
+["Wedge-Tailed Shearwater (Kermadec Form)","Ardenna pacifica pacifica"],
+["Weka (Indeterminate sub-species)","Gallirallus australis"],
+["Welcome Swallow, Warou","Hirundo neoxena neoxena"],
+["Western Rockhopper Penguin","Eudyptes chrysocome"],
+["Western Sandpiper","Calidris mauri"],
+["Western Weka","Gallirallus australis australis"],
+["Westland Petrel, Tāiko","Procellaria westlandica"],
+["Whenua Hou Diving Petrel, Kuaka","Pelecanoides georgicus whenuahouensis"],
+["Whio, Blue Duck","Hymenolaimus malacorhynchos"],
+["Whiskered Tern","Chlidonias hybridus javanicus"],
+["White Heron, Kōtuku","Ardea alba modesta"],
+["White-Bellied Sea Eagle","Haliaeetus leucogaster"],
+["White-Bellied Storm Petrel","Fregetta grallaria grallaria"],
+["White-Chinned Petrel, Karetai Kauae Mā","Procellaria aequinoctialis"],
+["White-Faced Heron","Egretta novaehollandiae novaehollandiae"],
+["White-Fronted Tern, Tara","Sterna striata"],
+["Whitehead, Pōpokotea","Mohoua albicilla"],
+["White-Headed Petrel","Pterodroma lessonii"],
+["White-Naped Petrel","Pterodroma cervicalis"],
+["White-Rumped Sandpiper","Calidris fuscicollis"],
+["White-Tailed Tropic Bird","Phaethon lepturus"],
+["White-Winged Black Tern","Chlidonias leucopterus"],
+["Willie Wagtail","Rhipidura leucophrys"],
+["Wilson's Phalarope","Phalaropus tricolor"],
+["Wilson's Storm Petrel","Oceanites oceanicus"],
+["Wrybill, Ngutu Pare","Anarhynchus frontalis"],
+["Yellow-Billed Spoonbill","Platalea flavipes"],
+["Yellow-Crowned Parakeet, Kākāriki","Cyanoramphus auriceps"],
+["Yellow-Eyed Penguin, Hoiho","Megadyptes antipodes"],
+["Yellowhammer","Emberiza citrinella"],
+["Yellowhead, Mohua","Mohoua ochrocephala"]
+];
+
+var sessions=JSON.parse(localStorage.getItem('5mbc_sessions_v3')||'[]');
+var curId=null,curStIdx=null;
+var cond={temp:null,wind:null,noise:null,precip:0};
+var stSp=[];
+
+function save(){localStorage.setItem('5mbc_sessions_v3',JSON.stringify(sessions));}
+function getS(id){return sessions.find(function(s){return s.id===id;});}
+
+function showScreen(n){
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+  document.getElementById('screen-'+n).classList.add('active');
+  if(n==='home')renderHome();
+  if(n==='stations')renderStations();
+}
+
+function renderHome(){
+  var el=document.getElementById('sessions-list');
+  if(!sessions.length){el.innerHTML='<div class="empty"><div style="font-size:40px;margin-bottom:10px">&#127803;</div>No sessions yet.<br>Tap <strong>+ New session</strong> to begin.</div>';return;}
+  el.innerHTML=sessions.map(function(s){
+    return '<div class="station-card" onclick="openSession(\''+s.id+'\')" style="margin-bottom:10px"><div class="snum" style="font-size:11px">'+s.date.substring(5)+'</div><div class="info"><div class="name">'+esc(s.location||'Unnamed location')+'</div><div class="sub">'+esc(s.observer||'—')+' &bull; '+s.stations.length+' station'+(s.stations.length!==1?'s':'')+'</div></div><div class="arrow">&#8250;</div></div>';
+  }).join('');
+}
+
+function newSession(){
+  var s={id:'s'+Date.now(),observer:'',date:td(),location:'',stations:[]};
+  sessions.unshift(s);save();openSession(s.id);
+}
+
+function openSession(id){
+  curId=id;var s=getS(id);
+  document.getElementById('s-observer').value=s.observer||'';
+  document.getElementById('s-date').value=s.date||td();
+  document.getElementById('s-location').value=s.location||'';
+  showScreen('session');
+}
+
+function saveSessionHeader(){
+  var s=getS(curId);
+  s.observer=document.getElementById('s-observer').value.trim();
+  s.date=document.getElementById('s-date').value;
+  s.location=document.getElementById('s-location').value.trim();
+  save();showScreen('stations');
+}
+
+function renderStations(){
+  var s=getS(curId);
+  document.getElementById('stations-title').textContent=(s.location||'Session')+' — Stations';
+  var el=document.getElementById('stations-list');
+  if(!s.stations.length){el.innerHTML='<div class="empty">No stations yet.<br>Tap <strong>+ Add</strong> to record a station.</div>';return;}
+  el.innerHTML=s.stations.map(function(st,i){
+    return '<div class="station-card" onclick="editStation('+i+')" style="margin-bottom:10px"><div class="snum">'+esc(st.stationNum||'?')+'</div><div class="info"><div class="name">Line '+esc(st.lineNum||'?')+', Station '+esc(st.stationNum||'?')+'</div><div class="sub">'+(st.time||'—')+' &bull; '+(st.species?st.species.length:0)+' sp.</div></div><div class="arrow">&#8250;</div></div>';
+  }).join('');
+}
+
+function newStation(){
+  curStIdx=null;cond={temp:null,wind:null,noise:null,precip:0};stSp=[];
+  ['sf-line','sf-stn','sf-east','sf-north','sf-sun'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('sf-time').value=nt();
+  document.getElementById('sf-precip-type').value='N';
+  document.getElementById('gps-status').textContent='';
+  document.getElementById('sf-title').textContent='New station';
+  document.getElementById('del-stn-btn').style.display='none';
+  refreshSegs();renderSpList();showScreen('station-form');
+}
+
+function editStation(idx){
+  var st=getS(curId).stations[idx];
+  curStIdx=idx;
+  cond={temp:st.temp!=null?st.temp:null,wind:st.wind!=null?st.wind:null,noise:st.noise!=null?st.noise:null,precip:st.precip!=null?st.precip:0};
+  stSp=(st.species||[]).map(function(x){return Object.assign({},x);});
+  document.getElementById('sf-line').value=st.lineNum||'';
+  document.getElementById('sf-stn').value=st.stationNum||'';
+  document.getElementById('sf-east').value=st.east||'';
+  document.getElementById('sf-north').value=st.north||'';
+  document.getElementById('sf-time').value=st.time||'';
+  document.getElementById('sf-sun').value=st.sun!=null?st.sun:'';
+  document.getElementById('sf-precip-type').value=st.precipType||'N';
+  document.getElementById('gps-status').textContent='';
+  document.getElementById('sf-title').textContent='Station '+st.stationNum;
+  document.getElementById('del-stn-btn').style.display='';
+  refreshSegs();renderSpList();showScreen('station-form');
+}
+
+function setSeg(t,v){cond[t]=v;refreshSegs();}
+function refreshSegs(){
+  ['temp','wind','noise','precip'].forEach(function(t){
+    var g=document.getElementById('seg-'+t);if(!g)return;
+    g.querySelectorAll('.seg-btn').forEach(function(b){
+      b.classList.toggle('active',cond[t]===parseInt(b.getAttribute('data-val')));
+    });
+  });
+}
+
+function captureGPS(){
+  var st=document.getElementById('gps-status');
+  st.textContent='Locating…';
+  if(!navigator.geolocation){st.textContent='GPS unavailable on this device.';return;}
+  navigator.geolocation.getCurrentPosition(function(p){
+    var c=toNZTM(p.coords.latitude,p.coords.longitude);
+    document.getElementById('sf-east').value=c.east;
+    document.getElementById('sf-north').value=c.north;
+    st.textContent='Captured (±'+Math.round(p.coords.accuracy)+'m accuracy)';
+  },function(e){st.textContent='GPS error: '+e.message;},{enableHighAccuracy:true,timeout:15000});
+}
+
+function toNZTM(lat,lng){
+  var f=1/298.257222101,a=6378137;
+  var n=f/(2-f),n2=n*n,n3=n2*n,n4=n3*n;
+  var A=a/(1+n)*(1+n2/4+n4/64);
+  var a1=n*3/2-n3*27/32,a2=n2*21/16-n4*55/32,a3=n3*151/96,a4=n4*1097/512;
+  var phi=lat*Math.PI/180,lam=lng*Math.PI/180,a0=173*Math.PI/180;
+  var t=Math.sinh(Math.atanh(Math.sin(phi))-2*Math.sqrt(n)/(1+n)*Math.atanh(2*Math.sqrt(n)/(1+n)*Math.sin(phi)));
+  var xp=Math.atanh(Math.cos(phi)*Math.sin(lam-a0));
+  var yp=Math.atan2(t,Math.cos(lam-a0));
+  var Ep=xp+a1*Math.cos(2*yp)*Math.sinh(2*xp)+a2*Math.cos(4*yp)*Math.sinh(4*xp)+a3*Math.cos(6*yp)*Math.sinh(6*xp)+a4*Math.cos(8*yp)*Math.sinh(8*xp);
+  var Np=yp+a1*Math.sin(2*yp)*Math.cosh(2*xp)+a2*Math.sin(4*yp)*Math.cosh(4*xp)+a3*Math.sin(6*yp)*Math.cosh(6*xp)+a4*Math.sin(8*yp)*Math.cosh(8*xp);
+  return {east:Math.round(1600000+0.9996*A*Ep),north:Math.round(10000000+0.9996*A*(Np-Math.atanh(Math.sin(a0))))};
+}
+
+function renderSpList(){
+  var el=document.getElementById('species-list');
+  if(!stSp.length){el.innerHTML='<div style="color:#aaa;font-size:13px;margin-bottom:8px">No species added yet.</div>';return;}
+  el.innerHTML=stSp.map(function(sp,i){
+    return '<div class="species-row"><button class="remove-sp" onclick="removeSp('+i+')" aria-label="Remove">&#215;</button><div class="sp-name">'+esc(sp.common)+' <em>'+esc(sp.sci)+'</em></div><div class="sp-counts"><div class="sp-count"><label>Seen</label><input type="number" min="0" value="'+(sp.seen||0)+'" oninput="updSp('+i+',\'seen\',this.value)"></div><div class="sp-count"><label>Heard</label><input type="number" min="0" value="'+(sp.heard||0)+'" oninput="updSp('+i+',\'heard\',this.value)"></div></div></div>';
+  }).join('');
+}
+
+function updSp(i,f,v){stSp[i][f]=parseInt(v)||0;}
+function removeSp(i){stSp.splice(i,1);renderSpList();}
+
+function searchSp(){
+  var q=document.getElementById('sp-search').value.trim().toLowerCase();
+  var dd=document.getElementById('sp-dd');
+  if(!q){dd.style.display='none';return;}
+  var m=SP.filter(function(s){return s[0].toLowerCase().includes(q)||s[1].toLowerCase().includes(q);}).slice(0,20);
+  if(!m.length){dd.style.display='none';return;}
+  dd.innerHTML=m.map(function(s,i){return '<div class="dropdown-item" onclick="addSp('+i+')"><strong>'+esc(s[0])+'</strong><span class="sci">'+esc(s[1])+'</span></div>';}).join('');
+  dd._m=m;dd.style.display='block';
+}
+
+function addSp(i){
+  var sp=document.getElementById('sp-dd')._m[i];
+  if(!stSp.find(function(x){return x.common===sp[0];}))
+    stSp.push({common:sp[0],sci:sp[1],seen:0,heard:0});
+  document.getElementById('sp-dd').style.display='none';
+  document.getElementById('sp-search').value='';
+  renderSpList();
+}
+
+document.addEventListener('click',function(e){
+  var dd=document.getElementById('sp-dd');
+  if(dd&&!dd.contains(e.target)&&e.target.id!=='sp-search') dd.style.display='none';
+});
+
+function saveStation(){
+  var s=getS(curId);
+  var st={lineNum:document.getElementById('sf-line').value.trim(),stationNum:document.getElementById('sf-stn').value.trim(),east:document.getElementById('sf-east').value,north:document.getElementById('sf-north').value,time:document.getElementById('sf-time').value,temp:cond.temp,wind:cond.wind,noise:cond.noise,sun:document.getElementById('sf-sun').value,precipType:document.getElementById('sf-precip-type').value,precip:cond.precip,species:stSp.slice()};
+  if(curStIdx===null) s.stations.push(st); else s.stations[curStIdx]=st;
+  save();showScreen('stations');
+}
+
+function delStation(){
+  if(!confirm('Delete this station and all its records?')) return;
+  getS(curId).stations.splice(curStIdx,1);save();showScreen('stations');
+}
+
+function reviewSession(){
+  var s=getS(curId);
+  var tot=s.stations.reduce(function(a,st){return a+(st.species?st.species.length:0);},0);
+  var stList=s.stations.length?'<div class="divider"></div>'+s.stations.map(function(st){return '<div class="smrow">Line '+esc(st.lineNum||'?')+', Stn '+esc(st.stationNum||'?')+' &bull; '+(st.time||'—')+' &bull; '+(st.species?st.species.length:0)+' sp.</div>';}).join(''):'';
+  document.getElementById('review-content').innerHTML='<h2>Session summary</h2><div style="margin-top:10px"><div class="smrow"><strong>Observer:</strong> '+esc(s.observer||'—')+'</div><div class="smrow"><strong>Date:</strong> '+esc(s.date||'—')+'</div><div class="smrow"><strong>Location:</strong> '+esc(s.location||'—')+'</div><div class="smrow"><strong>Stations:</strong> '+s.stations.length+'</div><div class="smrow"><strong>Total species records:</strong> '+tot+'</div></div>'+stList;
+  showScreen('review');
+}
+
+function exportCSV(){
+  var s=getS(curId);
+  var hdr=['Observer','Date','General location','Line number','Station number','Grid ref Easting (7-digit)','Grid ref Northing (7-digit)','Start time (24hr)','Temperature (1-6)','Wind (0-3)','Other noise (0-2)','Sun (minutes)','Precipitation type','Precipitation value (0-5)','Species','Scientific name','Seen','Heard'];
+  var rows=[hdr.join(',')];
+  s.stations.forEach(function(st){
+    var base=[q(s.observer),q(s.date),q(s.location),q(st.lineNum),q(st.stationNum),q(st.east),q(st.north),q(st.time),q(st.temp),q(st.wind),q(st.noise),q(st.sun),q(st.precipType),q(st.precip)];
+    if(!st.species||!st.species.length){rows.push(base.concat(['','','','']).join(','));}
+    else st.species.forEach(function(sp){rows.push(base.concat([q(sp.common),q(sp.sci),q(sp.seen),q(sp.heard)]).join(','));});
+  });
+  var blob=new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='5MBC_'+(s.date||'nodate')+'_'+(s.location||'survey').replace(/[^a-zA-Z0-9]+/g,'_')+'.csv';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(a.href);
+}
+
+function delSession(){
+  if(!confirm('Permanently delete this entire session? This cannot be undone.')) return;
+  sessions=sessions.filter(function(s){return s.id!==curId;});
+  save();showScreen('home');
+}
+
+function q(v){if(v==null||v==='')return '';var s=''+v;return(s.includes(',')||s.includes('"')||s.includes('\n'))?'"'+s.replace(/"/g,'""')+'"':s;}
+function esc(s){if(!s&&s!==0)return '';return(''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function td(){return new Date().toISOString().substring(0,10);}
+function nt(){var d=new Date();return('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+
+renderHome();
+</script>
+</body>
+</html>
